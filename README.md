@@ -6,9 +6,6 @@ Homebrew formulae of amit-varde's tools.
 |---|---|---|
 | `gu` | The `gu` command (git and GitHub helpers) and the standalone shell tools | [amit-varde/good-utils](https://github.com/amit-varde/good-utils) |
 
-**No formula is published yet.** The first `Formula/gu.rb` arrives with the first
-release of good-utils. Until then the commands below find nothing to install.
-
 ## Install
 
 ```bash
@@ -47,4 +44,3 @@ a machine that already has it keeps it until a higher version is published.
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request
 and on `main`, on Ubuntu and macOS: `brew audit --strict --online`,
 `brew install --build-from-source` and `brew test` for every file in `Formula/`.
-With no formula it passes and says so.
