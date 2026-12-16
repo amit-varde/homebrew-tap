@@ -1,0 +1,5 @@
+# Local worktrees (managed by gu worktree)
+.claude/worktrees/
+
+# macOS
+.DS_Store
