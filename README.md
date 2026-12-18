@@ -29,6 +29,10 @@ brew install gu
 If another `gu` or a tool of the same name is earlier on your `PATH`, Homebrew
 says so after installing; call Homebrew's copy as `$(brew --prefix)/bin/gu`.
 
+The `gu` Claude Code plugin is a separate install that `brew` does not touch. The one-line commands that
+install or upgrade both are in the
+[good-utils README](https://github.com/amit-varde/good-utils#install).
+
 ## Changing a formula
 
 Do not edit `Formula/gu.rb` here. It is generated from
