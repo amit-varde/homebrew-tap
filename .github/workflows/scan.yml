@@ -12,6 +12,8 @@ name: scan
 #                          version of the gates to run. Nothing is scanned.
 #   ENV_BLOCKLIST not set  a warning: the blocklist category is skipped and the
 #                          other checks still run. Always so on a fork.
+#   invalid regex in it    fails. The gates would match no term at all and report
+#                          clean. Fix the secret and re-run.
 # RECOVERY: every step only reads, so re-run the job. It leaves nothing behind.
 
 # A separate workflow from ci.yml: "edited" re-runs the scan when a pull request's
@@ -73,7 +75,15 @@ jobs:
           ENV_BLOCKLIST: ${{ secrets.ENV_BLOCKLIST }}
         run: |
           if [ -n "${ENV_BLOCKLIST:-}" ]; then
-            printf '%s\n' "$ENV_BLOCKLIST" > .blocklist.local
+            printf '%s\n' "${ENV_BLOCKLIST//$'\r'/}" > .blocklist.local
+            # The gates join the terms into one regex: a bad line would make it
+            # match nothing, which reads as clean.
+            pattern="$(grep -vE '^[[:space:]]*(#|$)' .blocklist.local | paste -sd'|' -)"
+            rc=0; printf '' | grep -E -e "$pattern" > /dev/null 2>&1 || rc=$?
+            if [ "$rc" -gt 1 ]; then
+              echo "::error::ENV_BLOCKLIST has a line that is not a valid regex, so no term would be checked"
+              exit 1
+            fi
             echo "blocklist: $(grep -cvE '^[[:space:]]*(#|$)' .blocklist.local) term(s) loaded"
           else
             echo "::warning::ENV_BLOCKLIST is not set, so the blocklist category is skipped."
