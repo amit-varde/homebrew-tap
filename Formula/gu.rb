@@ -4,8 +4,8 @@
 class Gu < Formula
   desc "Git and GitHub helpers: the gu command and standalone shell tools"
   homepage "https://github.com/amit-varde/good-utils"
-  url "https://github.com/amit-varde/good-utils/releases/download/v0.2.0/gu-0.2.0.tar.gz"
-  sha256 "81b255013a8debdcffc9fce43e17a657a131ad406a85cfeb2286e343f3033d16"
+  url "https://github.com/amit-varde/good-utils/releases/download/v0.2.1/gu-0.2.1.tar.gz"
+  sha256 "77b3ae8492006e4f8cf5771b1efe46cbf98078c5e5f4c0eaf8cc06aadc360db3"
   license "Apache-2.0"
 
   depends_on "gh"
