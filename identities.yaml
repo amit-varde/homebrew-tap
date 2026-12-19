@@ -1,0 +1,21 @@
+# -----------------------------------------------------------------------------
+# File: identities.yaml
+# Description: The commit identities allowed to appear in this repo's history.
+# -----------------------------------------------------------------------------
+# Read by good-utils' bin/env-scan-commits (see .github/workflows/scan.yml). A
+# commit whose author or committer is not listed here fails CI. It is an ALLOW
+# list, so an identity nobody thought of fails too.
+#
+# FORMAT: one case-insensitive extended regex per list item, matched against the
+# whole "Name <email>" string. Quote every item. Only "key:", "  - value" items,
+# blank lines and "#" comments are accepted; anything else stops the scan.
+# -----------------------------------------------------------------------------
+
+allow:
+  # Amit Varde, GitHub noreply address.
+  - '^Amit Varde <40674136\+amit-varde@users\.noreply\.github\.com>$'
+  # GitHub itself, as the committer of merge commits made through the web UI.
+  - '^GitHub <noreply@github\.com>$'
+  # The formula commits of the good-utils release workflow. Must match
+  # release.tap_commit_name and release.tap_commit_email in its release.yaml.
+  - '^github-actions\[bot\] <41898282\+github-actions\[bot\]@users\.noreply\.github\.com>$'

@@ -3,3 +3,6 @@
 
 # macOS
 .DS_Store
+
+# The private terms the scan blocks. Never commit this file.
+.blocklist.local

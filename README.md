@@ -48,3 +48,15 @@ a machine that already has it keeps it until a higher version is published.
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request
 and on `main`, on Ubuntu and macOS: `brew audit --strict --online`,
 `brew install --build-from-source` and `brew test` for every file in `Formula/`.
+
+[`.github/workflows/scan.yml`](.github/workflows/scan.yml) keeps private things out
+of this public repository. It runs the gates of
+[good-utils](https://github.com/amit-varde/good-utils) on the files, on the author,
+committer and message of each new commit, and on the title and body of each pull
+request. It takes them from the release that `Formula/gu.rb` installs, so this
+repository holds no copy of them.
+
+| Setting | Where | If it is missing |
+|---|---|---|
+| Blocked terms, one regex per line | `ENV_BLOCKLIST` repository secret | The run warns and skips that one check |
+| Allowed commit identities | [`identities.yaml`](identities.yaml) | The commit scan fails |
