@@ -1,0 +1,122 @@
+name: scan
+
+# This repo is public, so nothing private may reach it. The gates belong to
+# amit-varde/good-utils and are checked out from there, so there is no copy here
+# to drift. The version is the release Formula/gu.rb installs: it moves with each
+# formula pull request, and a change on good-utils' main cannot turn this red.
+#
+# HOW IT FAILS
+#   a finding              the step names the file and line, or the commit. The
+#                          matching text is never printed. Fix it, then push.
+#   no release url         Formula/gu.rb no longer names one, so there is no
+#                          version of the gates to run. Nothing is scanned.
+#   ENV_BLOCKLIST not set  a warning: the blocklist category is skipped and the
+#                          other checks still run. Always so on a fork.
+# RECOVERY: every step only reads, so re-run the job. It leaves nothing behind.
+
+# A separate workflow from ci.yml: "edited" re-runs the scan when a pull request's
+# title or body changes, without rebuilding the formulae.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+# Only new commits cancel a run in progress. A run cancelled by a title or body
+# edit would stay on the same commit as a cancelled check.
+concurrency:
+  group: scan-${{ github.ref }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
+
+jobs:
+  scan:
+    name: secret and PII scan
+    runs-on: ubuntu-latest
+    steps:
+      # The full history: the commit scan needs the pull request's base commit.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the good-utils release the formula installs
+        id: gates
+        run: |
+          set -euo pipefail
+          ref="$(sed -nE 's#^[[:space:]]*url "https://github\.com/amit-varde/good-utils/releases/download/(v[0-9]+\.[0-9]+\.[0-9]+)/[^"]*".*#\1#p' Formula/gu.rb)"
+          if [[ ! "$ref" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=Formula/gu.rb::expected exactly one good-utils release url, so there is no version of the gates to run"
+            exit 1
+          fi
+          echo "gates: good-utils $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: amit-varde/good-utils
+          ref: refs/tags/${{ steps.gates.outputs.ref }}
+          path: .good-utils
+          persist-credentials: false
+
+      # Out of the workspace, so the scan sees only this repository.
+      - name: Move the gates out of the scanned tree
+        run: mv .good-utils "$RUNNER_TEMP/good-utils"
+
+      # A public repo cannot carry the list of names it must not mention. It
+      # comes from the ENV_BLOCKLIST repository secret, one case-insensitive
+      # regex per line.
+      - name: Write .blocklist.local from the ENV_BLOCKLIST secret
+        env:
+          ENV_BLOCKLIST: ${{ secrets.ENV_BLOCKLIST }}
+        run: |
+          if [ -n "${ENV_BLOCKLIST:-}" ]; then
+            printf '%s\n' "$ENV_BLOCKLIST" > .blocklist.local
+            echo "blocklist: $(grep -cvE '^[[:space:]]*(#|$)' .blocklist.local) term(s) loaded"
+          else
+            echo "::warning::ENV_BLOCKLIST is not set, so the blocklist category is skipped."
+          fi
+
+      - name: env-scan (file content)
+        run: bash "$RUNNER_TEMP/good-utils/bin/env-scan" --repo "$GITHUB_WORKSPACE"
+
+      # Only the commits this push or pull request ADDS, against identities.yaml.
+      - name: env-scan-commits (author, committer, message)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -eu
+          ZERO=0000000000000000000000000000000000000000
+          have() { git cat-file -e "$1^{commit}" 2>/dev/null; }
+          if [ -n "${BASE_SHA:-}" ] && have "$BASE_SHA" && have "$HEAD_SHA"; then
+            RANGE="$BASE_SHA..$HEAD_SHA"                 # a pull request
+          elif [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "$ZERO" ] && have "$BEFORE"; then
+            RANGE="$BEFORE..$AFTER"                      # a push with a known base
+          elif have "$AFTER~1"; then
+            RANGE="$AFTER~1..$AFTER"                     # a new branch: the tip alone
+          else
+            echo "::warning::cannot work out which commits are new; skipping the commit scan"
+            exit 0
+          fi
+          echo "range: $RANGE"
+          bash "$RUNNER_TEMP/good-utils/bin/env-scan-commits" --repo "$GITHUB_WORKSPACE" --range "$RANGE"
+
+      # The title and body of a pull request live on GitHub, not in a commit.
+      # They pass through the environment into files: never interpolated into the
+      # shell, which would let a crafted title run commands.
+      - name: pr-text (title and body)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -eu
+          printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title.txt"
+          printf '%s\n' "$PR_BODY"  > "$RUNNER_TEMP/pr-body.txt"
+          env SCAN_ROOT="$GITHUB_WORKSPACE" bash "$RUNNER_TEMP/good-utils/scripts/check-pr-text.sh" \
+            "$RUNNER_TEMP/pr-title.txt" "$RUNNER_TEMP/pr-body.txt"
